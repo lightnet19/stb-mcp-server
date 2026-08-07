@@ -2,6 +2,10 @@
 
 > mcp-name: io.github.lightnet19/stb-mcp-server
 
+[![MCP Registry](https://img.shields.io/badge/MCP%20Registry-io.github.lightnet19%2Fstb-mcp-server-blue)](https://registry.modelcontextprotocol.io/io.github.lightnet19/stb-mcp-server)
+[![PyPI version](https://img.shields.io/pypi/v/stb-mcp-server.svg)](https://pypi.org/project/stb-mcp-server/)
+
+
 
 MCP Server untuk kontrol penuh server STB (Amlogic S9xx / Armbian) — SSH via Cloudflare Tunnel + CasaOS + AdGuard Home.
 
@@ -32,14 +36,20 @@ Dibuat untuk [Hermes Agent](https://hermes-agent.nousresearch.com) oleh [Fuad Al
 - SSH key dengan akses ke server target
 - `cloudflared` di PATH (untuk tunnel proxy)
 
-### Setup
+### Instalasi dari PyPI (Recommended)
+
+```bash
+pip install stb-mcp-server
+```
+
+### Setup dari Source
 
 ```bash
 git clone https://github.com/lightnet19/stb-mcp-server
 cd stb-mcp-server
 python3 -m venv venv
 source venv/bin/activate
-pip install fastmcp httpx paramiko
+pip install -e .
 
 # Register ke Hermes Agent
 hermes mcp add stb --command "$(pwd)/run.sh"
