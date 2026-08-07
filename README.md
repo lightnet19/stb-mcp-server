@@ -2,7 +2,7 @@
 
 > mcp-name: io.github.lightnet19/stb-mcp-server
 
-[![MCP Registry](https://img.shields.io/badge/MCP%20Registry-io.github.lightnet19%2Fstb-mcp-server-blue)](https://registry.modelcontextprotocol.io/io.github.lightnet19/stb-mcp-server)
+[![MCP Registry](https://img.shields.io/badge/MCP%20Registry-io.github.lightnet19%2Fstb-mcp-server-blue)](https://registry.modelcontextprotocol.io/v0/servers/io.github.lightnet19%2Fstb-mcp-server/versions)
 [![PyPI version](https://img.shields.io/pypi/v/stb-mcp-server.svg)](https://pypi.org/project/stb-mcp-server/)
 
 
