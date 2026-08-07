@@ -57,14 +57,50 @@ hermes mcp add stb --command "$(pwd)/run.sh"
 
 ### Konfigurasi SSH
 
-Edit `stb_mcp_server/server.py` atau set environment:
+Server membaca environment variables saat start. Default aman untuk publik (placeholder) — override per instance via env:
 
 | Variabel | Default | Keterangan |
 |----------|---------|------------|
-| `SSH_HOST` | `sshstb.your-domain.example.com` | Hostname SSH |
-| `SSH_USER` | `root` | User SSH |
-| `SSH_KEY` | `~/.ssh/stb_alfajri` | Path private key |
-| `SSH_PROXY` | `cloudflared access ssh --hostname %s` | Proxy command |
+| `STB_HOST` | `sshstb.your-domain.example.com` | Hostname/IP server target |
+| `STB_USER` | `root` | User SSH |
+| `STB_KEY` | `~/.ssh/stb_alfajri` | Path private key |
+| `STB_PROXY_HOST` | nilai `STB_HOST` | Host untuk tunnel proxy (`cloudflared access ssh`); **kosongkan** jika koneksi langsung (OVPN/LAN) |
+
+### Multi-Host (beberapa STB)
+
+Satu codebase bisa melayani banyak STB sekaligus — daftarkan instance MCP terpisah, masing-masing dengan wrapper + file env sendiri:
+
+```bash
+# .stb1.env (STB1 — via Cloudflare Tunnel)
+STB_HOST=stb1.your-domain.example.com
+STB_USER=root
+STB_KEY=/home/user/.ssh/stb1_key
+STB_PROXY_HOST=stb1.your-domain.example.com
+```
+
+```bash
+# .stb2.env (STB2 — via OVPN/LAN, tanpa proxy)
+STB_HOST=10.0.0.5
+STB_USER=root
+STB_KEY=/home/user/.ssh/stb2_key
+STB_PROXY_HOST=
+```
+
+```bash
+# run-stb2.sh (wrapper instance kedua)
+#!/bin/bash
+cd /path/to/stb-mcp-server
+export PYTHONUNBUFFERED=1
+set -a; source /path/to/stb-mcp-server/.stb2.env; set +a
+exec /path/to/stb-mcp-server/venv/bin/python3 -m stb_mcp_server
+```
+
+```bash
+# Register instance kedua ke Hermes Agent
+hermes mcp add stb2 --command "/path/to/stb-mcp-server/run-stb2.sh"
+```
+
+> ⚠️ File `.env` berisi kredensial — sudah ada `.env*` di `.gitignore`, JANGAN pernah di-commit ke repo publik.
 
 ## Cara Kerja
 

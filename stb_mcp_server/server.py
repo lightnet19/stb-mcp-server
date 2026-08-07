@@ -14,10 +14,17 @@ fastmcp_settings.show_server_banner = False
 mcp = FastMCP("stb-server")
 
 # ─── Konfigurasi SSH ───────────────────────────────────────────────
-SSH_HOST = "sshstb.your-domain.example.com"
-SSH_USER = "root"
-SSH_KEY = os.path.expanduser("~/.ssh/stb_alfajri")
-SSH_PROXY = "/usr/local/bin/cloudflared access ssh --hostname %s" % SSH_HOST
+# Host dapat di-override via env (STB_HOST/STB_USER/STB_KEY/STB_PROXY_HOST)
+# sehingga satu server bisa melayani banyak STB (instance MCP terpisah).
+SSH_HOST = os.getenv("STB_HOST", "sshstb.your-domain.example.com")
+SSH_USER = os.getenv("STB_USER", "root")
+SSH_KEY = os.path.expanduser(os.getenv("STB_KEY", "~/.ssh/stb_alfajri"))
+SSH_PROXY_HOST = os.getenv("STB_PROXY_HOST", SSH_HOST)
+SSH_PROXY = (
+    "/usr/local/bin/cloudflared access ssh --hostname %s" % SSH_PROXY_HOST
+    if SSH_PROXY_HOST
+    else None
+)
 
 
 def _ssh(command: str, timeout: int = 30) -> str:
@@ -28,10 +35,12 @@ def _ssh(command: str, timeout: int = 30) -> str:
         "-o", "StrictHostKeyChecking=no",
         "-o", "UserKnownHostsFile=/dev/null",
         "-o", "ConnectTimeout=15",
-        "-o", f"ProxyCommand={SSH_PROXY}",
-        f"{SSH_USER}@{SSH_HOST}",
-        command,
     ]
+    if SSH_PROXY:
+        ssh_cmd.append("-o")
+        ssh_cmd.append(f"ProxyCommand={SSH_PROXY}")
+    ssh_cmd.append(f"{SSH_USER}@{SSH_HOST}")
+    ssh_cmd.append(command)
     try:
         r = subprocess.run(
             ssh_cmd,
