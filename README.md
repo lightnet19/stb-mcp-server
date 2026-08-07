@@ -1,5 +1,8 @@
 # STB MCP Server
 
+> mcp-name: io.github.lightnet19/stb-mcp-server
+
+
 MCP Server untuk kontrol penuh server STB (Amlogic S9xx / Armbian) — SSH via Cloudflare Tunnel + CasaOS + AdGuard Home.
 
 Dibuat untuk [Hermes Agent](https://hermes-agent.nousresearch.com) oleh [Fuad Al Fajri](https://github.com/lightnet19).

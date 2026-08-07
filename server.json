@@ -1,0 +1,39 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.lightnet19/stb-mcp-server",
+  "description": "MCP server untuk kelola server STB Armbian: system info, Docker, AdGuard, file ops via SSH.",
+  "version": "0.1.1",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "stb-mcp-server",
+      "version": "0.1.1",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "STB_HOST",
+          "isRequired": true,
+          "isSecret": false,
+          "format": "string",
+          "description": "Host/IP STB"
+        },
+        {
+          "name": "STB_USER",
+          "isRequired": true,
+          "isSecret": false,
+          "format": "string",
+          "description": "SSH user"
+        },
+        {
+          "name": "STB_PASSWORD",
+          "isRequired": false,
+          "isSecret": true,
+          "format": "string",
+          "description": "SSH password"
+        }
+      ]
+    }
+  ]
+}
