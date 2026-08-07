@@ -61,7 +61,7 @@ Edit `stb_mcp_server/server.py` atau set environment:
 
 | Variabel | Default | Keterangan |
 |----------|---------|------------|
-| `SSH_HOST` | `sshstb.alfajrihomelab.my.id` | Hostname SSH |
+| `SSH_HOST` | `sshstb.your-domain.example.com` | Hostname SSH |
 | `SSH_USER` | `root` | User SSH |
 | `SSH_KEY` | `~/.ssh/stb_alfajri` | Path private key |
 | `SSH_PROXY` | `cloudflared access ssh --hostname %s` | Proxy command |

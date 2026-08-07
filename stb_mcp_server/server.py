@@ -14,7 +14,7 @@ fastmcp_settings.show_server_banner = False
 mcp = FastMCP("stb-server")
 
 # ─── Konfigurasi SSH ───────────────────────────────────────────────
-SSH_HOST = "sshstb.alfajrihomelab.my.id"
+SSH_HOST = "sshstb.your-domain.example.com"
 SSH_USER = "root"
 SSH_KEY = os.path.expanduser("~/.ssh/stb_alfajri")
 SSH_PROXY = "/usr/local/bin/cloudflared access ssh --hostname %s" % SSH_HOST
