@@ -1,6 +1,9 @@
 from typing import List, Literal
 
+from fastmcp import FastMCP
 from pydantic import Field
+
+from ..core import Ctx, ToolFactory
 
 SYSINFO = r"""
 set +e
@@ -32,17 +35,22 @@ true
 # langkah -> (perintah nyata, perintah dry-run)
 CLEAN_STEPS = {
     "apt_cache": ("apt-get clean 2>&1", "du -sh /var/cache/apt/archives 2>&1"),
-    "journal": ("journalctl --rotate 2>&1; journalctl --vacuum-size=20M 2>&1 | tail -1",
-                "journalctl --disk-usage 2>&1"),
-    "docker_dangling": ("docker image prune -f 2>&1 | tail -1",
-                        "docker images -f dangling=true 2>&1"),
+    "journal": (
+        "journalctl --rotate 2>&1; journalctl --vacuum-size=20M 2>&1 | tail -1",
+        "journalctl --disk-usage 2>&1",
+    ),
+    "docker_dangling": ("docker image prune -f 2>&1 | tail -1", "docker images -f dangling=true 2>&1"),
     "docker_build_cache": ("docker builder prune -f 2>&1 | tail -1", "docker system df 2>&1"),
     "docker_unused_images": ("docker image prune -a -f 2>&1 | tail -1", "docker system df 2>&1"),
 }
 Step = Literal["apt_cache", "journal", "docker_dangling", "docker_build_cache", "docker_unused_images"]
 
 
-def register(mcp, ctx, tool):
+def _DEFAULT_STEPS() -> List[Step]:  # noqa: N802
+    return ["apt_cache", "journal", "docker_dangling"]
+
+
+def register(mcp: FastMCP, ctx: Ctx, tool: ToolFactory) -> None:
     @tool("stb_system_info", "readonly", readOnlyHint=True, openWorldHint=False)
     async def stb_system_info() -> str:
         """Informasi sistem server STB: OS, kernel, CPU, RAM, disk, uptime, load, suhu semua zona."""
@@ -56,7 +64,7 @@ def register(mcp, ctx, tool):
     @tool("stb_cleanup_root", "operator", destructiveHint=True, idempotentHint=True, openWorldHint=False)
     async def stb_cleanup_root(
         dry_run: bool = True,
-        steps: List[Step] = Field(default_factory=lambda: ["apt_cache", "journal", "docker_dangling"]),
+        steps: List[Step] = Field(default_factory=lambda: _DEFAULT_STEPS()),
     ) -> str:
         """Bersihkan root filesystem STB secara selektif. Default DRY-RUN (hanya melaporkan).
 

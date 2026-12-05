@@ -19,6 +19,8 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/); versi mengikut
 - `.gitignore` kini mencakup `*.env` dan `.stb*.env` (sebelumnya hanya `.env*`, sehingga `.stb1.env` tidak terlindungi).
 
 ### Perbaikan
+- `STB_EXEC_ALLOW`: allowlist regex opsional untuk `stb_execute` (operator majemuk ditolak saat aktif).
+- SSH ControlMaster aktif secara default (`STB_MULTIPLEX=0` untuk mematikan); `docs/hardening.md`.
 - Server async sungguhan: panggilan paralel dan `ping` tidak lagi saling blokir.
 - `stb_docker_stats`/`stb_docker_restart` (template Go rusak), `stb_adguard_stats` (kredensial via stdin + ringkasan),
   `stb_casaos_status` (kini memeriksa layanan CasaOS), `stb_system_info` (semua zona suhu).
@@ -27,6 +29,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/); versi mengikut
 
 ### Packaging
 - Console script `stb-mcp-server` (kini `uvx stb-mcp-server` berjalan); versi tunggal di `__init__.py`; `serverInfo.version` benar.
+- `server.json` lolos validasi skema resmi Registry (deskripsi dipendekkan ≤ 100 karakter).
 - Dependensi tak terpakai (`paramiko`, `httpx`) dihapus; `fastmcp>=4.2,<5`.
 - `server.json` disesuaikan dengan variabel env yang benar-benar dipakai.
 - CI (lint, tes 3.10–3.13, pip-audit, gitleaks, build), workflow rilis, Dependabot, `SECURITY.md`.

@@ -76,7 +76,8 @@ Hermes Agent: `hermes mcp add stb --command "$(pwd)/run.sh"` (membaca `.stb1.env
 | `STB_PROXY_HOST` | = `STB_HOST` | Host untuk `cloudflared access ssh`. **Kosongkan** (`STB_PROXY_HOST=`) untuk koneksi langsung LAN/VPN |
 | `STB_HOSTKEY_POLICY` | `accept-new` | `accept-new` (TOFU) atau `yes` (host key wajib sudah ada di known_hosts) |
 | `STB_KNOWN_HOSTS` | `~/.config/stb-mcp/known_hosts` | File known_hosts khusus server ini |
-| `STB_MULTIPLEX` | `false` | `true` = SSH ControlMaster (koneksi dipakai ulang, lebih cepat) |
+| `STB_MULTIPLEX` | `true` | SSH ControlMaster: koneksi dipakai ulang (jauh lebih cepat lewat Cloudflare). `0` untuk mematikan |
+| `STB_EXEC_ALLOW` | — | File allowlist regex (satu per baris) untuk `stb_execute`; lihat [docs/hardening.md](docs/hardening.md) |
 | `STB_MAX_OUTPUT` | `60000` | Batas byte keluaran per panggilan |
 | `STB_MAX_TIMEOUT` | `120` | Batas timeout (detik) |
 | `STB_MAX_WRITE` | `1000000` | Batas byte `stb_write_file` |
@@ -120,6 +121,7 @@ Karena itu:
    **bukan batas keamanan**: mudah dielakkan. Batas sesungguhnya adalah mode, kunci SSH, dan hak user di STB.
 8. **Audit log** JSONL (izin 0600) mencatat setiap panggilan; argumen diredaksi dan isi `content` hanya dicatat sebagai hash.
 
+Panduan penerapan di sisi STB (kunci terbatas, user non-root, Cloudflare Access, `sshd`): [docs/hardening.md](docs/hardening.md).
 Melaporkan kerentanan: lihat [SECURITY.md](SECURITY.md).
 
 ## Cara kerja
@@ -129,7 +131,20 @@ Melaporkan kerentanan: lihat [SECURITY.md](SECURITY.md).
 ```
 
 Memakai OpenSSH CLI (`ssh_config`, ssh-agent, dan kunci FIDO tetap berfungsi), dijalankan async sehingga panggilan paralel tidak saling blokir.
-Timeout diberlakukan juga di sisi STB (`timeout -k`), sehingga proses tidak tertinggal.
+Timeout diberlakukan juga di sisi STB (`timeout -k`), sehingga proses tidak tertinggal. Bila klien MCP membatalkan panggilan,
+proses `ssh` lokal dihentikan, tetapi perintah di STB berjalan sampai batas `timeout`-nya habis.
+
+## Troubleshooting
+
+| Gejala | Penyebab / solusi |
+|---|---|
+| `koneksi SSH gagal: Permission denied` | `STB_KEY` salah, atau kunci belum ada di `authorized_keys` STB. `BatchMode` aktif, jadi kunci ber-passphrase harus dimuat ke ssh-agent |
+| `Host key verification failed` | Kunci host STB berubah (reinstall?) atau mode `STB_HOSTKEY_POLICY=yes` tanpa entri di `STB_KNOWN_HOSTS`. Periksa sidik jari, lalu hapus entri lama di file known_hosts server ini |
+| `cloudflared` tidak ditemukan / koneksi menggantung | Pasang `cloudflared` di PATH. Untuk koneksi langsung (LAN/VPN) set `STB_PROXY_HOST=` (kosong) |
+| Tool `stb_execute`/`stb_write_file` tidak muncul | Mode default `readonly`. Set `STB_MODE=admin` di file env instance |
+| `STB_HOST wajib diisi` saat start | Variabel env tidak sampai ke proses; periksa `.stb1.env` dan wrapper `run.sh` |
+| `stb_adguard_stats`: kredensial belum diset | Isi `STB_ADGUARD_USER`/`STB_ADGUARD_PASSWORD` (password plaintext panel) dan `STB_ADGUARD_URL` bila port bukan 3000 |
+| Perubahan konfigurasi aplikasi tidak terlihat container | `stb_write_file` mengganti inode; file yang di-bind-mount satu per satu butuh restart container |
 
 ## Struktur
 
@@ -142,13 +157,15 @@ stb_mcp_server/
 ├── core.py     # Ctx + dekorator tool (mode, anotasi, audit, error → isError)
 ├── server.py   # create_server() + main()
 └── tools/      # system, docker, files, adguard, shell
-tests/          # unit, kontrak, protokol stdio, integrasi sshd nyata
+docs/           # hardening.md
+tests/          # unit, kontrak, properti (hypothesis), protokol stdio, integrasi sshd nyata
 ```
 
 ## Pengembangan
 
 ```bash
-pip install -e ".[dev]" && ruff check . && pytest -q
+pip install -e ".[dev]"
+ruff check . && ruff format --check . && mypy && pytest -q   # pytest memberlakukan cakupan ≥ 85%
 ```
 
 Lihat [CONTRIBUTING.md](CONTRIBUTING.md) dan [CHANGELOG.md](CHANGELOG.md). Lisensi: MIT.

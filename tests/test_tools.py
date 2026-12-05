@@ -16,6 +16,7 @@ def names(server):
     async def go():
         async with Client(server) as c:
             return {t.name: t for t in await c.list_tools()}
+
     return run(go())
 
 
@@ -33,6 +34,7 @@ def test_modes(tmp_path):
 
 def test_server_version(tmp_path):
     from stb_mcp_server import __version__
+
     s = create_server(make_settings(tmp_path), RecordingRunner())
     assert s.version == __version__ != "4.2.7"
 
@@ -80,11 +82,14 @@ def test_write_file_limits(tmp_path):
     assert run(call(s, "stb_write_file", {"path": str(tmp_path / "y"), "content": "a", "mode": "9; id"})).is_error
 
 
-@pytest.mark.parametrize("tool,args", [
-    ("stb_docker_logs", {"container": "x; reboot #"}),
-    ("stb_docker_restart", {"container": "$(id)"}),
-    ("stb_docker_stats", {"container": "a b"}),
-])
+@pytest.mark.parametrize(
+    "tool,args",
+    [
+        ("stb_docker_logs", {"container": "x; reboot #"}),
+        ("stb_docker_restart", {"container": "$(id)"}),
+        ("stb_docker_stats", {"container": "a b"}),
+    ],
+)
 def test_container_injection_rejected(tmp_path, tool, args):
     rr = RecordingRunner()
     r = run(call(create_server(make_settings(tmp_path), rr), tool, args))
@@ -140,13 +145,23 @@ def test_cleanup_dry_run_default_and_no_destructive_cmds(tmp_path):
     assert "DRY-RUN" in r.content[0].text
     assert "prune" not in rr.calls[0] and "vacuum" not in rr.calls[0] and "apt-get clean" not in rr.calls[0]
     rr2 = RecordingRunner()
-    run(call(create_server(make_settings(tmp_path, mode="operator"), rr2), "stb_cleanup_root",
-             {"dry_run": False, "steps": ["docker_dangling"]}))
+    run(
+        call(
+            create_server(make_settings(tmp_path, mode="operator"), rr2),
+            "stb_cleanup_root",
+            {"dry_run": False, "steps": ["docker_dangling"]},
+        )
+    )
     cmd = rr2.calls[0]
     assert "docker image prune -f" in cmd and "prune -a" not in cmd and "system prune" not in cmd
     assert "rm -rf /var/lib/apt" not in cmd
-    assert run(call(create_server(make_settings(tmp_path, mode="operator"), RecordingRunner()),
-                    "stb_cleanup_root", {"steps": ["system_prune"]})).is_error
+    assert run(
+        call(
+            create_server(make_settings(tmp_path, mode="operator"), RecordingRunner()),
+            "stb_cleanup_root",
+            {"steps": ["system_prune"]},
+        )
+    ).is_error
 
 
 def test_system_info_runs(tmp_path):
@@ -170,14 +185,22 @@ def test_errors_are_iserror(tmp_path):
 
 # ── AdGuard ──
 def test_adguard_stats_credentials_via_stdin(tmp_path):
-    payload = json.dumps({"num_dns_queries": 100, "num_blocked_filtering": 25, "avg_processing_time": 0.004,
-                          "top_queried_domains": [{"a.com": 10}], "top_blocked_domains": [], "top_clients": [{"1.2.3.4": 5}]})
+    payload = json.dumps(
+        {
+            "num_dns_queries": 100,
+            "num_blocked_filtering": 25,
+            "avg_processing_time": 0.004,
+            "top_queried_domains": [{"a.com": 10}],
+            "top_blocked_domains": [],
+            "top_clients": [{"1.2.3.4": 5}],
+        }
+    )
     rr = RecordingRunner(stdout=payload)
     s = create_server(make_settings(tmp_path, adguard_user="adm", adguard_password='p"w\\'), rr)
     r = run(call(s, "stb_adguard_stats"))
     txt = r.content[0].text
     assert "25.0%" in txt and "4.0 ms" in txt and "a.com" in txt
-    assert "adm" not in rr.calls[0] and "p\"w" not in rr.calls[0]   # kredensial tidak ada di argv
+    assert "adm" not in rr.calls[0] and 'p"w' not in rr.calls[0]  # kredensial tidak ada di argv
     assert rr.stdin[0] == b'user = "adm:p\\"w\\\\"\n'
 
 
@@ -204,3 +227,69 @@ def test_audit_log(tmp_path):
     e = json.loads(lines[0])
     assert e["tool"] == "stb_write_file" and e["args"]["content"]["bytes"] == 14 and e["ok"] is True
     assert (tmp_path / "audit.jsonl").stat().st_mode & 0o777 == 0o600
+
+
+def test_execute_allowlist_enforced(tmp_path):
+    rr = RecordingRunner()
+    s = create_server(make_settings(tmp_path, exec_allow=("uptime", r"df -h( /)?")), rr)
+    assert not run(call(s, "stb_execute", {"command": "uptime", "reason": "cek"})).is_error
+    for bad in ("uptime; id", "ls /", "df -h /etc"):
+        assert run(call(s, "stb_execute", {"command": bad, "reason": "cek"})).is_error
+    assert rr.calls == ["uptime"]
+
+
+def test_write_file_nul_and_large(tmp_path):
+    s = create_server(make_settings(tmp_path, max_write=5_000_000), LocalRunner())
+    nul = "a\x00b\nHERMESEOF\n\x00"
+    assert not run(call(s, "stb_write_file", {"path": str(tmp_path / "n.bin"), "content": nul})).is_error
+    assert (tmp_path / "n.bin").read_bytes() == nul.encode()
+    big = ("baris 'x' $(y) `z`\n" * 120_000)[: 2 * 1024 * 1024]
+    assert not run(call(s, "stb_write_file", {"path": str(tmp_path / "big.txt"), "content": big})).is_error
+    assert (tmp_path / "big.txt").read_bytes() == big.encode() and len(big.encode()) == 2 * 1024 * 1024
+
+
+# ── pemetaan error di Ctx.run (kegagalan transport & kode keluar khusus) ──
+class _ScriptedRunner:
+    def __init__(self, result=None, exc=None):
+        self.result, self.exc = result, exc
+
+    async def run(self, command, *, timeout=30, stdin=None):
+        if self.exc:
+            raise self.exc
+        return self.result
+
+
+@pytest.mark.parametrize(
+    "res,exc,needle",
+    [
+        (None, "ssh", "timeout setelah"),
+        ("rc255", None, "koneksi SSH gagal: Permission denied"),
+        ("rc124", None, "melebihi batas waktu"),
+        ("rc137", None, "melebihi batas waktu"),
+        ("rc3", None, "exit 3"),
+        (None, "boom", "kesalahan internal: RuntimeError"),
+    ],
+)
+def test_error_mapping(tmp_path, res, exc, needle):
+    from stb_mcp_server.ssh import Result, SSHError
+
+    results = {
+        "rc255": Result(255, "", "Permission denied"),
+        "rc124": Result(124, "", ""),
+        "rc137": Result(137, "", ""),
+        "rc3": Result(3, "sebagian", "err"),
+    }
+    exception = {"ssh": SSHError("timeout setelah 5s"), "boom": RuntimeError("rahasia internal")}.get(exc)
+    s = create_server(make_settings(tmp_path), _ScriptedRunner(results.get(res), exception))
+    r = run(call(s, "stb_system_info"))
+    text = r.content[0].text
+    assert r.is_error and needle in text
+    assert "rahasia internal" not in text  # detail exception internal tidak bocor ke klien
+
+
+def test_truncated_output_is_marked(tmp_path):
+    from stb_mcp_server.ssh import Result
+
+    s = create_server(make_settings(tmp_path, max_output=1000), _ScriptedRunner(Result(0, "x" * 1000, "", True)))
+    text = run(call(s, "stb_system_info")).content[0].text
+    assert "dipotong" in text and "1000 byte" in text

@@ -1,8 +1,10 @@
 """Validasi input, denylist path sensitif, dan redaksi rahasia."""
+
 import fnmatch
 import posixpath
 import re
 import shlex
+from typing import Iterable
 
 from fastmcp.exceptions import ToolError
 
@@ -27,9 +29,19 @@ def abs_path(path: str) -> str:
 
 # ── Path sensitif: ditolak oleh stb_read_file kecuali allow_sensitive (admin) ──
 SENSITIVE_PATTERNS = (
-    "/etc/shadow*", "/etc/gshadow*", "/etc/sudoers*", "/etc/ssl/private/*",
-    "*/.ssh/*", "/root/.ssh*", "*/id_rsa*", "*/id_ed25519*", "*/id_ecdsa*",
-    "*.pem", "*.key", "/proc/*/environ", "/etc/casaos/*.conf",
+    "/etc/shadow*",
+    "/etc/gshadow*",
+    "/etc/sudoers*",
+    "/etc/ssl/private/*",
+    "*/.ssh/*",
+    "/root/.ssh*",
+    "*/id_rsa*",
+    "*/id_ed25519*",
+    "*/id_ecdsa*",
+    "*.pem",
+    "*.key",
+    "/proc/*/environ",
+    "/etc/casaos/*.conf",
 )
 
 
@@ -48,7 +60,9 @@ _KV = re.compile(
 
 
 # Inline: "password=abc", "token: abc" di tengah baris, dan "--password abc" pada argumen CLI
-_INLINE = re.compile(r"(?i)(\b[\w.\-]*(?:password|passwd|secret|token|api[_-]?key)[\w.\-]*\s*[=:]\s*)(?!\*\*\*)[^\s&;\"']+")
+_INLINE = re.compile(
+    r"(?i)(\b[\w.\-]*(?:password|passwd|secret|token|api[_-]?key)[\w.\-]*\s*[=:]\s*)(?!\*\*\*)[^\s&;\"']+"
+)
 _FLAG = re.compile(r"(?i)(--?(?:password|passwd|pass|token|secret|api[_-]?key)[ =])(?!\*\*\*)[^\s&;\"']+")
 
 
@@ -74,6 +88,19 @@ _DANGEROUS = [
 def check_exec(command: str) -> None:
     for rx, label in _DANGEROUS:
         if rx.search(command):
-            raise ToolError(
-                f"perintah ditolak oleh pengaman ({label}). Jalankan manual di STB bila memang disengaja."
-            )
+            raise ToolError(f"perintah ditolak oleh pengaman ({label}). Jalankan manual di STB bila memang disengaja.")
+
+
+def check_allowlist(command: str, patterns: Iterable[str]) -> None:
+    """Bila allowlist diset, perintah harus cocok PENUH dengan salah satu regex.
+
+    Perintah majemuk (``;``, ``&&``, ``|``, ``$(``, backtick, newline) ditolak saat allowlist aktif,
+    agar pola seperti ``uptime`` tidak bisa ditumpangi perintah lain.
+    """
+    pats = list(patterns)
+    if not pats:
+        return
+    if re.search(r"[;&|`\n<>]|\$\(|\$\{", command):
+        raise ToolError("perintah majemuk/redirect tidak diizinkan saat STB_EXEC_ALLOW aktif")
+    if not any(re.fullmatch(p, command.strip()) for p in pats):
+        raise ToolError("perintah tidak ada di allowlist (STB_EXEC_ALLOW)")

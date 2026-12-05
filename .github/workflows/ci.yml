@@ -10,24 +10,36 @@ jobs:
       fail-fast: false
       matrix:
         python: ["3.10", "3.11", "3.12", "3.13"]
+        fastmcp: ["latest", "lowest"]   # lowest = batas bawah di pyproject (4.2.0 teruji)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "${{ matrix.python }}"}
       - run: sudo apt-get update && sudo apt-get install -y openssh-server
       - run: pip install -e ".[dev]"
+      - if: matrix.fastmcp == 'lowest'
+        run: pip install "fastmcp==4.2.0"
       - run: ruff check .
-      - run: pytest -q
-  audit:
+      - run: ruff format --check .
+      - run: mypy
+      - run: pytest -q          # termasuk --cov dan --cov-fail-under=85 dari pyproject
+  metadata:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -e ".[dev]" build twine
+      - run: check-jsonschema --schemafile https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json server.json
+      - run: python -c "import json,re; d=json.load(open('server.json')); v=re.search(r'__version__ = \"(.+?)\"', open('stb_mcp_server/__init__.py').read()).group(1); assert d['version']==d['packages'][0]['version']==v, (d['version'], v)"
+      - run: pip-audit --skip-editable
+      - run: python -m build && twine check dist/*
+  secrets:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 0}
-      - uses: actions/setup-python@v5
-        with: {python-version: "3.12"}
-      - run: pip install -e ".[dev]" build twine
-      - run: pip-audit --skip-editable
-      - run: python -m build && twine check dist/*
-      - name: Pindai rahasia di riwayat
-        uses: gitleaks/gitleaks-action@v2
-        env: {GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}"}
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}"
+          GITLEAKS_CONFIG: .gitleaks.toml

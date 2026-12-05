@@ -50,8 +50,8 @@ Buat fungsi di modul `stb_mcp_server/tools/` dengan dekorator `@tool(nama, level
 @tool("stb_contoh", "readonly", readOnlyHint=True, openWorldHint=False)
 async def stb_contoh(container: str) -> str:
     """Deskripsi tool (wajib — dibaca LLM)."""
-    c = container_name(container)                       # validasi input
-    return await ctx.run(f"docker inspect {q(c)}")      # q = shlex.quote
+    c = container_name(container)  # validasi input
+    return await ctx.run(f"docker inspect {q(c)}")  # q = shlex.quote
 ```
 
 Aturan keamanan (wajib lulus review):

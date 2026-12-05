@@ -1,18 +1,23 @@
 import json
+from typing import Dict, List, Optional
 
+from fastmcp import FastMCP
 from fastmcp.exceptions import ToolError
 
+from ..core import Ctx, ToolFactory
 from ..policy import q, redact
 
-KEYS = ("upstream_mode:|upstream_timeout:|ratelimit:|cache_size:|cache_optimistic:|cache_ttl_min:|"
-        "cache_ttl_max:|fastest_timeout:|upstream_dns:|bootstrap_dns:|protection_enabled:")
+KEYS = (
+    "upstream_mode:|upstream_timeout:|ratelimit:|cache_size:|cache_optimistic:|cache_ttl_min:|"
+    "cache_ttl_max:|fastest_timeout:|upstream_dns:|bootstrap_dns:|protection_enabled:"
+)
 
 
 def _cfg_escape(s: str) -> str:
     return s.replace("\\", "\\\\").replace('"', '\\"')
 
 
-def _top(items, n=10) -> str:
+def _top(items: Optional[List[Dict[str, int]]], n: int = 10) -> str:
     rows = []
     for it in (items or [])[:n]:
         for k, v in it.items():
@@ -40,7 +45,7 @@ def summarize(raw: str) -> str:
     )
 
 
-def register(mcp, ctx, tool):
+def register(mcp: FastMCP, ctx: Ctx, tool: ToolFactory) -> None:
     conf = ctx.settings.adguard_conf
 
     @tool("stb_adguard_config", "readonly", readOnlyHint=True, openWorldHint=False)
@@ -67,6 +72,7 @@ def register(mcp, ctx, tool):
         cfg = f'user = "{_cfg_escape(s.adguard_user)}:{_cfg_escape(s.adguard_password)}"\n'
         raw = await ctx.run(
             f"curl -sS --fail --max-time 8 --config - {q(s.adguard_url + '/control/stats')}",
-            stdin=cfg.encode(), timeout=15,
+            stdin=cfg.encode(),
+            timeout=15,
         )
         return summarize(raw)

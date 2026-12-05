@@ -1,10 +1,11 @@
 """Eksekusi perintah remote lewat OpenSSH CLI, async, dengan batas waktu dan keluaran."""
+
 import asyncio
 import os
 import shlex
 import shutil
 from dataclasses import dataclass
-from typing import List, Optional
+from typing import List, Optional, Protocol
 
 from .config import Settings
 
@@ -21,36 +22,52 @@ class Result:
     truncated: bool = False
 
 
+class Runner(Protocol):
+    """Antarmuka runner; dapat disuntikkan (tes memakai runner lokal/perekam)."""
+
+    async def run(self, command: str, *, timeout: int = 30, stdin: Optional[bytes] = None) -> Result: ...
+
+
 class SSHRunner:
     def __init__(self, s: Settings):
         self.s = s
         known = os.path.expanduser(s.known_hosts)
         os.makedirs(os.path.dirname(known) or ".", mode=0o700, exist_ok=True)
         base: List[str] = [
-            "ssh", "-T",
-            "-i", s.key, "-p", str(s.port),
-            "-o", "BatchMode=yes",
-            "-o", "IdentitiesOnly=yes",
-            "-o", "ConnectTimeout=15",
-            "-o", "ServerAliveInterval=15",
-            "-o", "ServerAliveCountMax=2",
-            "-o", "LogLevel=ERROR",
-            "-o", f"UserKnownHostsFile={known}",
-            "-o", f"StrictHostKeyChecking={s.hostkey_policy}",
+            "ssh",
+            "-T",
+            "-i",
+            s.key,
+            "-p",
+            str(s.port),
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "IdentitiesOnly=yes",
+            "-o",
+            "ConnectTimeout=15",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "ServerAliveCountMax=2",
+            "-o",
+            "LogLevel=ERROR",
+            "-o",
+            f"UserKnownHostsFile={known}",
+            "-o",
+            f"StrictHostKeyChecking={s.hostkey_policy}",
         ]
         if s.multiplex:
             cdir = f"/tmp/stbmcp-{os.getuid()}"
             os.makedirs(cdir, mode=0o700, exist_ok=True)
-            base += ["-o", "ControlMaster=auto", "-o", f"ControlPath={cdir}/%C",
-                     "-o", "ControlPersist=120"]
+            base += ["-o", "ControlMaster=auto", "-o", f"ControlPath={cdir}/%C", "-o", "ControlPersist=120"]
         if s.proxy_host:
             cf = shutil.which("cloudflared") or "/usr/local/bin/cloudflared"
             base += ["-o", f"ProxyCommand={shlex.quote(cf)} access ssh --hostname {s.proxy_host}"]
         self._base = base
         self._target = f"{s.user}@{s.host}"
 
-    async def run(self, command: str, *, timeout: int = 30,
-                  stdin: Optional[bytes] = None) -> Result:
+    async def run(self, command: str, *, timeout: int = 30, stdin: Optional[bytes] = None) -> Result:
         """Jalankan ``command`` di STB. ``timeout`` juga diberlakukan di sisi remote."""
         q = shlex.quote(command)
         remote = (
@@ -59,7 +76,9 @@ class SSHRunner:
             f"else exec sh -c {q}; fi"
         )
         proc = await asyncio.create_subprocess_exec(
-            *self._base, self._target, remote,
+            *self._base,
+            self._target,
+            remote,
             stdin=asyncio.subprocess.PIPE if stdin is not None else asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,

@@ -1,8 +1,9 @@
 """Konfigurasi server dari environment variable, dengan validasi."""
+
 import os
 import re
 from dataclasses import dataclass
-from typing import Mapping, Optional
+from typing import Mapping, Optional, Tuple
 
 MODES = ("readonly", "operator", "admin")
 _HOST_RE = re.compile(r"^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$")
@@ -28,8 +29,28 @@ def _int(env: Mapping[str, str], name: str, default: int, lo: int, hi: int) -> i
     return val
 
 
-def _bool(env: Mapping[str, str], name: str) -> bool:
-    return env.get(name, "").strip().lower() in ("1", "true", "yes", "on")
+def _bool(env: Mapping[str, str], name: str, default: bool = False) -> bool:
+    raw = env.get(name, "").strip().lower()
+    if not raw:
+        return default
+    return raw in ("1", "true", "yes", "on")
+
+
+def _load_allowlist(path: str) -> Tuple[str, ...]:
+    """Baca file allowlist: satu regex per baris (baris kosong dan '#' diabaikan)."""
+    try:
+        with open(os.path.expanduser(path), encoding="utf-8") as f:
+            lines = [ln.strip() for ln in f if ln.strip() and not ln.lstrip().startswith("#")]
+    except OSError as e:
+        raise ConfigError(f"STB_EXEC_ALLOW tidak dapat dibaca: {e}") from e
+    for rx in lines:
+        try:
+            re.compile(rx)
+        except re.error as e:
+            raise ConfigError(f"regex tidak valid di STB_EXEC_ALLOW ({rx!r}): {e}") from e
+    if not lines:
+        raise ConfigError("STB_EXEC_ALLOW kosong: semua perintah akan ditolak; hapus variabelnya atau isi regex")
+    return tuple(lines)
 
 
 @dataclass(frozen=True)
@@ -37,16 +58,17 @@ class Settings:
     host: str = ""
     user: str = "root"
     key: str = "~/.ssh/id_ed25519"
-    proxy_host: str = ""          # kosong = koneksi langsung tanpa cloudflared
+    proxy_host: str = ""  # kosong = koneksi langsung tanpa cloudflared
     port: int = 22
     known_hosts: str = "~/.config/stb-mcp/known_hosts"
-    hostkey_policy: str = "accept-new"   # accept-new (TOFU) | yes (wajib sudah dikenal)
+    hostkey_policy: str = "accept-new"  # accept-new (TOFU) | yes (wajib sudah dikenal)
     mode: str = "readonly"
-    max_output: int = 60000       # byte keluaran maksimum per panggilan
-    max_timeout: int = 120        # detik
-    max_write: int = 1_000_000    # byte maksimum stb_write_file
-    audit_path: str = "~/.local/state/stb-mcp/audit.jsonl"   # "off" = nonaktif
-    multiplex: bool = False       # SSH ControlMaster (opsional)
+    max_output: int = 60000  # byte keluaran maksimum per panggilan
+    max_timeout: int = 120  # detik
+    max_write: int = 1_000_000  # byte maksimum stb_write_file
+    audit_path: str = "~/.local/state/stb-mcp/audit.jsonl"  # "off" = nonaktif
+    multiplex: bool = True  # SSH ControlMaster: koneksi dipakai ulang (STB_MULTIPLEX=0 untuk mematikan)
+    exec_allow: Tuple[str, ...] = ()  # regex allowlist stb_execute (kosong = tanpa allowlist)
     adguard_url: str = "http://127.0.0.1:3000"
     adguard_user: str = ""
     adguard_password: str = ""
@@ -94,7 +116,8 @@ class Settings:
             max_timeout=_int(env, "STB_MAX_TIMEOUT", d.max_timeout, 1, 3600),
             max_write=_int(env, "STB_MAX_WRITE", d.max_write, 1, 50_000_000),
             audit_path=env.get("STB_AUDIT_LOG") or d.audit_path,
-            multiplex=_bool(env, "STB_MULTIPLEX"),
+            multiplex=_bool(env, "STB_MULTIPLEX", True),
+            exec_allow=_load_allowlist(env["STB_EXEC_ALLOW"]) if env.get("STB_EXEC_ALLOW") else (),
             adguard_url=url,
             adguard_user=env.get("STB_ADGUARD_USER", ""),
             adguard_password=env.get("STB_ADGUARD_PASSWORD", ""),

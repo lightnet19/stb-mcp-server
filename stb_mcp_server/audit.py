@@ -1,4 +1,5 @@
 """Audit log JSONL untuk setiap panggilan tool (argumen diredaksi)."""
+
 import hashlib
 import json
 import os
@@ -30,13 +31,17 @@ class Audit:
             out[k] = v
         return out
 
-    def record(self, tool: str, args: Dict[str, Any], ok: bool, ms: int,
-               size: int = 0, error: str = "") -> None:
+    def record(self, tool: str, args: Dict[str, Any], ok: bool, ms: int, size: int = 0, error: str = "") -> None:
         if not self.path:
             return
         entry = {
-            "ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "host": self.host, "tool": tool,
-            "args": self._clean(args), "ok": ok, "ms": ms, "bytes_out": size,
+            "ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+            "host": self.host,
+            "tool": tool,
+            "args": self._clean(args),
+            "ok": ok,
+            "ms": ms,
+            "bytes_out": size,
         }
         if error:
             entry["error"] = redact(error)[:300]

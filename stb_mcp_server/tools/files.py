@@ -2,8 +2,10 @@ import hashlib
 import re
 from typing import Optional
 
+from fastmcp import FastMCP
 from fastmcp.exceptions import ToolError
 
+from ..core import Ctx, ToolFactory
 from ..policy import abs_path, is_sensitive, q, redact
 
 _MODE_RE = re.compile(r"^[0-7]{3,4}$")
@@ -28,7 +30,7 @@ wc -c < "$p"
 """
 
 
-def register(mcp, ctx, tool):
+def register(mcp: FastMCP, ctx: Ctx, tool: ToolFactory) -> None:
     @tool("stb_read_file", "readonly", readOnlyHint=True, openWorldHint=False)
     async def stb_read_file(path: str, allow_sensitive: bool = False) -> str:
         """Baca isi file dari STB (maks. STB_MAX_OUTPUT byte). Path sensitif (shadow, kunci SSH, *.pem,
@@ -69,7 +71,8 @@ def register(mcp, ctx, tool):
         if mode is not None and not _MODE_RE.match(mode):
             raise ToolError("mode harus oktal 3–4 digit, mis. '640'")
         script = WRITE_SCRIPT.format(
-            p=q(p), backup="1" if backup else "0",
+            p=q(p),
+            backup="1" if backup else "0",
             chmod=f'chmod {mode} "$tmp"' if mode else ":",
         )
         n = (await ctx.run(script, stdin=data, timeout=30)).strip().splitlines()[-1]

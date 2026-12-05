@@ -1,0 +1,34 @@
+title = "stb-mcp-server"
+
+[extend]
+useDefault = true
+
+# Aturan khusus proyek: mencegah identitas/infrastruktur pribadi bocor lagi.
+# (Sengaja generik — jangan menuliskan nama domain pribadi di sini.)
+[[rules]]
+id = "private-ssh-key-name"
+description = "Nama berkas kunci SSH pribadi"
+regex = '''~?/?\.ssh/stb_[a-z]+'''
+[rules.allowlist]
+regexes = ['''stb_agent''']
+
+[[rules]]
+id = "hardcoded-id-domain"
+description = "Hostname .my.id ter-hardcode (domain pribadi)"
+regex = '''[a-z0-9-]+\.my\.id'''
+
+[[rules]]
+id = "home-ubuntu-path"
+description = "Path home pribadi ter-hardcode"
+regex = '''/home/ubuntu/'''
+
+[allowlist]
+description = "Commit historis sebelum pembersihan identitas pribadi (v0.3.0); isinya tidak dapat dihapus dari riwayat"
+commits = [
+  "0b2d614c8b05ccb82bb1bdda9416e890968083d1",
+  "6035c6669a03a53fbea27d61bb8252ef47f0a28b",
+  "936248240500de367c64e289ce963a03c517b1e5",
+  "bbff0c609a284b84e185cda109f7f29d0b1a81ae",
+  "ebfb0cf60d337edcf3f71738276eebc7ef0384fc",
+]
+paths = ['''(^|/)CHANGELOG\.md$''']

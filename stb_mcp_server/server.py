@@ -1,4 +1,5 @@
 """Server MCP untuk manajemen STB (Amlogic/Armbian) via SSH."""
+
 import sys
 from typing import Optional
 
@@ -8,11 +9,11 @@ from . import __version__
 from .audit import Audit
 from .config import ConfigError, Settings
 from .core import Ctx, make_tool
-from .ssh import SSHRunner
+from .ssh import Runner, SSHRunner
 from .tools import adguard, docker, files, shell, system
 
 
-def create_server(settings: Settings, runner=None) -> FastMCP:
+def create_server(settings: Settings, runner: Optional[Runner] = None) -> FastMCP:
     """Bangun instans FastMCP. ``runner`` dapat disuntikkan (untuk tes)."""
     runner = runner or SSHRunner(settings)
     ctx = Ctx(settings, runner, Audit(settings.audit_path, settings.host))
@@ -23,7 +24,7 @@ def create_server(settings: Settings, runner=None) -> FastMCP:
     return mcp
 
 
-def main(argv: Optional[list] = None) -> None:
+def main() -> None:
     try:
         settings = Settings.from_env()
     except ConfigError as e:

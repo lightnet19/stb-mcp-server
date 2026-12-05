@@ -1,7 +1,9 @@
 from typing import Annotated
 
+from fastmcp import FastMCP
 from pydantic import Field
 
+from ..core import Ctx, ToolFactory
 from ..policy import container_name, q, redact
 
 FMT_PS = "table {{.Names}}\t{{.Image}}\t{{.Status}}\t{{.Ports}}"
@@ -9,7 +11,7 @@ FMT_STATS = "table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}"
 FMT_RESTART = "{{.Names}} {{.Status}}"
 
 
-def register(mcp, ctx, tool):
+def register(mcp: FastMCP, ctx: Ctx, tool: ToolFactory) -> None:
     @tool("stb_docker_list", "readonly", readOnlyHint=True, openWorldHint=False)
     async def stb_docker_list(all: bool = False) -> str:
         """Daftar container Docker di STB: nama, image, status, port.
