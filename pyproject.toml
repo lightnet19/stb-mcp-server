@@ -29,7 +29,7 @@ Changelog = "https://github.com/lightnet19/stb-mcp-server/blob/main/CHANGELOG.md
 path = "stb_mcp_server/__init__.py"
 
 [tool.hatch.build.targets.sdist]
-include = ["stb_mcp_server", "tests", "README.md", "LICENSE", "CHANGELOG.md", "SECURITY.md"]
+include = ["stb_mcp_server", "tests", "README.md", "README.id.md", "docs", "LICENSE", "CHANGELOG.md", "SECURITY.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

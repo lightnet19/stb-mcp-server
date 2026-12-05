@@ -30,6 +30,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/); versi mengikut
 ### Packaging
 - Console script `stb-mcp-server` (kini `uvx stb-mcp-server` berjalan); versi tunggal di `__init__.py`; `serverInfo.version` benar.
 - `server.json` lolos validasi skema resmi Registry (deskripsi dipendekkan ≤ 100 karakter).
+- README utama kini berbahasa Inggris; versi Indonesia di `README.id.md`.
 - `requires-python` dinaikkan ke ≥ 3.11 karena `fastmcp` 4.2+ tidak dapat dipasang di Python 3.10.
 - Dependensi tak terpakai (`paramiko`, `httpx`) dihapus; `fastmcp>=4.2,<5`.
 - `server.json` disesuaikan dengan variabel env yang benar-benar dipakai.
