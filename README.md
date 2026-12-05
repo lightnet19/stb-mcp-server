@@ -2,134 +2,153 @@
 
 > mcp-name: io.github.lightnet19/stb-mcp-server
 
-[![MCP Registry](https://img.shields.io/static/v1?label=MCP%20Registry&message=io.github.lightnet19%2Fstb-mcp-server&color=blue)](https://registry.modelcontextprotocol.io/v0/servers/io.github.lightnet19%2Fstb-mcp-server/versions)
+[![MCP Registry](https://img.shields.io/static/v1?label=MCP%20Registry&message=io.github.lightnet19%2Fstb-mcp-server&color=blue)](https://registry.modelcontextprotocol.io/v0/servers?search=stb-mcp-server)
 [![PyPI version](https://img.shields.io/pypi/v/stb-mcp-server.svg)](https://pypi.org/project/stb-mcp-server/)
 
+MCP Server untuk mengelola server STB (Amlogic S9xx / Armbian) lewat SSH — opsional via Cloudflare Tunnel —
+dengan tool untuk sistem, Docker, AdGuard Home, dan CasaOS. Dibuat untuk [Hermes Agent](https://hermes-agent.nousresearch.com)
+dan klien MCP apa pun yang mendukung transport stdio. Oleh [Fuad Al Fajri](https://github.com/lightnet19).
 
-
-MCP Server untuk kontrol penuh server STB (Amlogic S9xx / Armbian) — SSH via Cloudflare Tunnel + CasaOS + AdGuard Home.
-
-Dibuat untuk [Hermes Agent](https://hermes-agent.nousresearch.com) oleh [Fuad Al Fajri](https://github.com/lightnet19).
+> ⚠️ **Server ini memberi LLM akses ke mesin Anda.** Baca [Model keamanan](#model-keamanan). Default-nya
+> **read-only**; kemampuan menulis dan menjalankan perintah harus diaktifkan sadar lewat `STB_MODE`.
 
 ## Tools
 
-| # | Tool | Fungsi |
-|---|------|--------|
-| 1 | `stb_execute` | 🔧 Jalankan perintah shell |
-| 2 | `stb_read_file` | 📄 Baca file |
-| 3 | `stb_write_file` | ✏️ Tulis file |
-| 4 | `stb_system_info` | 📊 Info sistem (OS, CPU, RAM, disk, uptime, suhu) |
-| 5 | `stb_docker_list` | 🐳 Daftar container running |
-| 6 | `stb_docker_logs` | 📋 Log container (tail N baris) |
-| 7 | `stb_docker_restart` | 🔄 Restart container |
-| 8 | `stb_docker_stats` | 📈 Resource CPU/RAM container |
-| 9 | `stb_adguard_config` | 🛡️ Parameter utama AdGuard Home |
-| 10 | `stb_adguard_full_config` | 📑 Full file YAML AdGuard |
-| 11 | `stb_adguard_stats` | 📉 Statistik DNS AdGuard |
-| 12 | `stb_cleanup_root` | 🧹 Bersihkan root filesystem |
-| 13 | `stb_casaos_status` | 🏠 Status CasaOS |
+| Tool | Mode min. | Fungsi |
+|------|:--------:|--------|
+| `stb_system_info` | readonly | OS, kernel, CPU, RAM, disk, uptime, load, suhu semua zona |
+| `stb_casaos_status` | readonly | Status layanan systemd CasaOS + versi |
+| `stb_docker_list` | readonly | Daftar container (`all=true` untuk yang berhenti) |
+| `stb_docker_logs` | readonly | Log container (1–500 baris, rahasia diredaksi) |
+| `stb_docker_stats` | readonly | CPU/RAM container |
+| `stb_read_file` | readonly | Baca file (path sensitif ditolak, rahasia diredaksi) |
+| `stb_adguard_config` | readonly | Parameter utama AdGuard Home |
+| `stb_adguard_full_config` | readonly | Seluruh YAML AdGuard (password/token/private key diredaksi) |
+| `stb_adguard_stats` | readonly | Ringkasan statistik DNS via API (perlu `STB_ADGUARD_*`) |
+| `stb_docker_restart` | operator | Restart container |
+| `stb_cleanup_root` | operator | Pembersihan selektif; **default dry-run** |
+| `stb_write_file` | admin | Tulis file atomik + backup otomatis |
+| `stb_execute` | admin | Jalankan perintah shell (wajib `reason`, dicatat di audit log) |
+
+Tool di luar mode aktif **tidak didaftarkan** — LLM tidak melihatnya sama sekali. Setiap tool membawa anotasi MCP
+(`readOnlyHint`/`destructiveHint`) sehingga klien dapat menerapkan kebijakan persetujuan otomatis.
 
 ## Instalasi
 
-### Prasyarat
-- Python 3.10+
-- SSH key dengan akses ke server target
-- `cloudflared` di PATH (untuk tunnel proxy)
-
-### Instalasi dari PyPI (Recommended)
+Prasyarat: Python ≥ 3.10, OpenSSH client, kunci SSH ke STB, dan `cloudflared` di PATH bila memakai Cloudflare Tunnel.
 
 ```bash
-pip install stb-mcp-server
+pip install stb-mcp-server            # atau: uvx stb-mcp-server
 ```
 
-### Setup dari Source
+Dari source:
 
 ```bash
-git clone https://github.com/lightnet19/stb-mcp-server
-cd stb-mcp-server
-python3 -m venv venv
-source venv/bin/activate
-pip install -e .
-
-# Register ke Hermes Agent
-hermes mcp add stb --command "$(pwd)/run.sh"
+git clone https://github.com/lightnet19/stb-mcp-server && cd stb-mcp-server
+python3 -m venv venv && source venv/bin/activate
+pip install -e ".[dev]"
 ```
 
-### Konfigurasi SSH
+### Konfigurasi klien MCP
 
-Server membaca environment variables saat start. Default aman untuk publik (placeholder) — override per instance via env:
+```jsonc
+// Claude Desktop / Claude Code / Cursor (mcpServers)
+{
+  "stb": {
+    "command": "uvx",
+    "args": ["stb-mcp-server"],
+    "env": { "STB_HOST": "stb.example.com", "STB_KEY": "/home/me/.ssh/stb_agent", "STB_MODE": "readonly" }
+  }
+}
+```
+
+Hermes Agent: `hermes mcp add stb --command "$(pwd)/run.sh"` (membaca `.stb1.env`).
+
+## Konfigurasi (environment)
 
 | Variabel | Default | Keterangan |
 |----------|---------|------------|
-| `STB_HOST` | `sshstb.your-domain.example.com` | Hostname/IP server target |
+| `STB_HOST` | — **wajib** | Hostname/IP STB |
+| `STB_KEY` | `~/.ssh/id_ed25519` | Private key SSH (disarankan kunci khusus agen) |
 | `STB_USER` | `root` | User SSH |
-| `STB_KEY` | `~/.ssh/stb_alfajri` | Path private key |
-| `STB_PROXY_HOST` | nilai `STB_HOST` | Host untuk tunnel proxy (`cloudflared access ssh`); **kosongkan** jika koneksi langsung (OVPN/LAN) |
+| `STB_PORT` | `22` | Port SSH |
+| `STB_MODE` | `readonly` | `readonly` \| `operator` \| `admin` |
+| `STB_PROXY_HOST` | = `STB_HOST` | Host untuk `cloudflared access ssh`. **Kosongkan** (`STB_PROXY_HOST=`) untuk koneksi langsung LAN/VPN |
+| `STB_HOSTKEY_POLICY` | `accept-new` | `accept-new` (TOFU) atau `yes` (host key wajib sudah ada di known_hosts) |
+| `STB_KNOWN_HOSTS` | `~/.config/stb-mcp/known_hosts` | File known_hosts khusus server ini |
+| `STB_MULTIPLEX` | `false` | `true` = SSH ControlMaster (koneksi dipakai ulang, lebih cepat) |
+| `STB_MAX_OUTPUT` | `60000` | Batas byte keluaran per panggilan |
+| `STB_MAX_TIMEOUT` | `120` | Batas timeout (detik) |
+| `STB_MAX_WRITE` | `1000000` | Batas byte `stb_write_file` |
+| `STB_AUDIT_LOG` | `~/.local/state/stb-mcp/audit.jsonl` | `off` untuk menonaktifkan |
+| `STB_ADGUARD_URL` | `http://127.0.0.1:3000` | URL panel AdGuard **dari sisi STB** |
+| `STB_ADGUARD_USER` / `STB_ADGUARD_PASSWORD` | — | Kredensial panel (password plaintext) untuk `stb_adguard_stats` |
+| `STB_ADGUARD_CONF` | path CasaOS standar | Lokasi `AdGuardHome.yaml` |
 
-### Multi-Host (beberapa STB)
+> `STB_HOST` kini wajib dan tidak ada default pribadi. Server berhenti dengan pesan jelas (exit 2) bila konfigurasi salah.
 
-Satu codebase bisa melayani banyak STB sekaligus — daftarkan instance MCP terpisah, masing-masing dengan wrapper + file env sendiri:
+### Multi-host
+
+Daftarkan satu instance MCP per STB, masing-masing dengan file env sendiri (`.stb1.env`, `.stb2.env`, … — sudah di-gitignore):
 
 ```bash
-# .stb1.env (STB1 — via Cloudflare Tunnel)
-STB_HOST=stb1.your-domain.example.com
-STB_USER=root
-STB_KEY=/home/user/.ssh/stb1_key
-STB_PROXY_HOST=stb1.your-domain.example.com
-```
-
-```bash
-# .stb2.env (STB2 — via OVPN/LAN, tanpa proxy)
+# .stb2.env — STB2 lewat LAN/OVPN, tanpa proxy
 STB_HOST=10.0.0.5
-STB_USER=root
-STB_KEY=/home/user/.ssh/stb2_key
+STB_KEY=/home/me/.ssh/stb2_agent
 STB_PROXY_HOST=
+STB_MODE=operator
 ```
 
 ```bash
-# run-stb2.sh (wrapper instance kedua)
-#!/bin/bash
-cd /path/to/stb-mcp-server
-export PYTHONUNBUFFERED=1
-set -a; source /path/to/stb-mcp-server/.stb2.env; set +a
-exec /path/to/stb-mcp-server/venv/bin/python3 -m stb_mcp_server
+STB_ENV_FILE=/path/.stb2.env hermes mcp add stb2 --command "/path/stb-mcp-server/run.sh"
 ```
+
+## Model keamanan
+
+Data dari STB (log, isi file, nama domain DNS) masuk ke konteks LLM; teks di dalamnya dapat berisi *prompt injection*.
+Karena itu:
+
+1. **Least privilege.** Mulai dari `readonly`. Naikkan ke `operator`/`admin` hanya bila perlu, dan idealnya di instance terpisah.
+2. **Kunci khusus agen** di `authorized_keys` STB dengan pembatasan, mis.
+   `restrict,from="IP.agen" ssh-ed25519 AAAA… mcp-agent`, dan pertimbangkan user non-root dengan `sudoers` terbatas.
+3. **Lindungi endpoint SSH.** Pasang Cloudflare Access (service token) pada hostname SSH — jangan hanya tunnel publik.
+4. **Host key diverifikasi** (`accept-new` atau `yes`). Mode ini tidak memakai `StrictHostKeyChecking=no`.
+5. **Tanpa interpolasi shell.** Argumen divalidasi/di-quote; konten file dikirim lewat stdin; nama container divalidasi ketat.
+6. **Redaksi & denylist.** Password, token, hash bcrypt, dan private key diredaksi dari keluaran tool; `stb_read_file` menolak
+   path sensitif (termasuk lewat symlink). Ini *best-effort*, bukan jaminan.
+7. **Pengaman `stb_execute`** menolak pola jelas-merusak (`rm -rf /`, `mkfs`, `dd of=/dev/…`, `reboot`). Ini jaring pengaman,
+   **bukan batas keamanan**: mudah dielakkan. Batas sesungguhnya adalah mode, kunci SSH, dan hak user di STB.
+8. **Audit log** JSONL (izin 0600) mencatat setiap panggilan; argumen diredaksi dan isi `content` hanya dicatat sebagai hash.
+
+Melaporkan kerentanan: lihat [SECURITY.md](SECURITY.md).
+
+## Cara kerja
+
+```
+[Klien MCP] ─stdio→ [stb-mcp-server] ─ssh (opsional: cloudflared)→ [STB]
+```
+
+Memakai OpenSSH CLI (`ssh_config`, ssh-agent, dan kunci FIDO tetap berfungsi), dijalankan async sehingga panggilan paralel tidak saling blokir.
+Timeout diberlakukan juga di sisi STB (`timeout -k`), sehingga proses tidak tertinggal.
+
+## Struktur
+
+```
+stb_mcp_server/
+├── config.py   # Settings dari env + validasi
+├── ssh.py      # SSHRunner async (BatchMode, host key, timeout, batas keluaran)
+├── policy.py   # validator, denylist path, redaksi, pengaman exec
+├── audit.py    # audit log JSONL
+├── core.py     # Ctx + dekorator tool (mode, anotasi, audit, error → isError)
+├── server.py   # create_server() + main()
+└── tools/      # system, docker, files, adguard, shell
+tests/          # unit, kontrak, protokol stdio, integrasi sshd nyata
+```
+
+## Pengembangan
 
 ```bash
-# Register instance kedua ke Hermes Agent
-hermes mcp add stb2 --command "/path/to/stb-mcp-server/run-stb2.sh"
+pip install -e ".[dev]" && ruff check . && pytest -q
 ```
 
-> ⚠️ File `.env` berisi kredensial — sudah ada `.env*` di `.gitignore`, JANGAN pernah di-commit ke repo publik.
-
-## Cara Kerja
-
-```
-[Hermes Agent] → MCP stdio → [stb-mcp-server] → SSH → [Server STB]
-```
-
-Semua tool dieksekusi via SSH ke server target. SSH key + Cloudflare Tunnel digunakan untuk koneksi aman tanpa port terbuka.
-
-## Struktur Project
-
-```
-stb-mcp-server/
-├── pyproject.toml          # Package metadata
-├── README.md               # Dokumentasi
-├── CONTRIBUTING.md         # Panduan kontribusi
-├── LICENSE                 # MIT License
-├── run.sh                  # Wrapper script (Hermes entry point)
-└── stb_mcp_server/
-    ├── __init__.py
-    ├── __main__.py          # python3 -m entry point
-    └── server.py            # Tools MCP (FastMCP)
-```
-
-## Publikasi
-
-- **GitHub**: [lightnet19/stb-mcp-server](https://github.com/lightnet19/stb-mcp-server)
-- **Lisensi**: MIT
-
-## Kontribusi
-
-Silakan lihat [CONTRIBUTING.md](CONTRIBUTING.md) untuk panduan kontribusi.
+Lihat [CONTRIBUTING.md](CONTRIBUTING.md) dan [CHANGELOG.md](CHANGELOG.md). Lisensi: MIT.

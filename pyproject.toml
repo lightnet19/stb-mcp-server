@@ -4,21 +4,45 @@ build-backend = "hatchling.build"
 
 [project]
 name = "stb-mcp-server"
-version = "0.1.1"
-description = "MCP Server untuk kontrol penuh server STB (Armbian/Amlogic) via SSH + CasaOS"
+dynamic = ["version"]
+description = "MCP Server untuk mengelola server STB (Armbian/Amlogic) via SSH: sistem, Docker, AdGuard Home, CasaOS"
 readme = "README.md"
 license = {text = "MIT"}
-authors = [
-    {name = "Fuad Al Fajri", email = "achmadalfajri@gmail.com"}
-]
+authors = [{name = "Fuad Al Fajri", email = "achmadalfajri@gmail.com"}]
 requires-python = ">=3.10"
-dependencies = [
-    "fastmcp>=3.0.0",
-    "httpx>=0.27.0",
-    "paramiko>=3.0.0",
-]
+# Batas bawah = versi yang benar-benar diuji di CI (fastmcp 4.x).
+dependencies = ["fastmcp>=4.2,<5"]
 keywords = ["mcp", "stb", "casaos", "adguard", "ssh", "armbian"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6", "pip-audit"]
+
+[project.scripts]
+stb-mcp-server = "stb_mcp_server.server:main"
 
 [project.urls]
 Homepage = "https://github.com/lightnet19/stb-mcp-server"
 Repository = "https://github.com/lightnet19/stb-mcp-server"
+Changelog = "https://github.com/lightnet19/stb-mcp-server/blob/main/CHANGELOG.md"
+
+[tool.hatch.version]
+path = "stb_mcp_server/__init__.py"
+
+[tool.hatch.build.targets.sdist]
+include = ["stb_mcp_server", "tests", "README.md", "LICENSE", "CHANGELOG.md", "SECURITY.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+ignore = ["E501", "UP006", "UP007", "UP035", "UP045", "S101", "S603", "S607", "S108", "B008"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S", "B"]
