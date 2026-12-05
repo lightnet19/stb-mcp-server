@@ -11,7 +11,7 @@ license = {text = "MIT"}
 authors = [{name = "Fuad Al Fajri", email = "achmadalfajri@gmail.com"}]
 requires-python = ">=3.11"
 # Batas bawah = versi yang benar-benar diuji di CI (fastmcp 4.x).
-dependencies = ["fastmcp>=4.2,<5"]
+dependencies = ["fastmcp>=4.2.6,<5"]
 keywords = ["mcp", "stb", "casaos", "adguard", "ssh", "armbian"]
 
 [project.optional-dependencies]
