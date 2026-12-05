@@ -1,13 +1,17 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.lightnet19/stb-mcp-server",
-  "description": "MCP server untuk kelola server STB Armbian: system info, Docker, AdGuard, file ops via SSH.",
-  "version": "0.1.1",
+  "description": "MCP server untuk kelola STB Armbian via SSH: sistem, Docker, AdGuard, CasaOS. Default read-only.",
+  "version": "0.3.0",
+  "repository": {
+    "url": "https://github.com/lightnet19/stb-mcp-server",
+    "source": "github"
+  },
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "stb-mcp-server",
-      "version": "0.1.1",
+      "version": "0.3.0",
       "transport": {
         "type": "stdio"
       },
@@ -17,21 +21,98 @@
           "isRequired": true,
           "isSecret": false,
           "format": "string",
-          "description": "Host/IP STB"
+          "description": "Hostname/IP server STB"
         },
         {
-          "name": "STB_USER",
+          "name": "STB_KEY",
           "isRequired": true,
           "isSecret": false,
           "format": "string",
-          "description": "SSH user"
+          "description": "Path private key SSH (disarankan kunci khusus agen)"
         },
         {
-          "name": "STB_PASSWORD",
+          "name": "STB_USER",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string",
+          "default": "root",
+          "description": "User SSH"
+        },
+        {
+          "name": "STB_MODE",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string",
+          "default": "readonly",
+          "choices": [
+            "readonly",
+            "operator",
+            "admin"
+          ],
+          "description": "readonly = hanya baca; operator = + restart container & cleanup; admin = + write_file & execute"
+        },
+        {
+          "name": "STB_PROXY_HOST",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string",
+          "description": "Host Cloudflare Tunnel untuk 'cloudflared access ssh'. Default = STB_HOST; kosongkan untuk koneksi langsung"
+        },
+        {
+          "name": "STB_HOSTKEY_POLICY",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string",
+          "default": "accept-new",
+          "choices": [
+            "accept-new",
+            "yes"
+          ],
+          "description": "Verifikasi host key SSH. 'yes' = host key harus sudah ada di STB_KNOWN_HOSTS"
+        },
+        {
+          "name": "STB_ADGUARD_USER",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string",
+          "description": "User panel AdGuard Home (untuk stb_adguard_stats)"
+        },
+        {
+          "name": "STB_ADGUARD_PASSWORD",
           "isRequired": false,
           "isSecret": true,
           "format": "string",
-          "description": "SSH password"
+          "description": "Password plaintext panel AdGuard Home (untuk stb_adguard_stats)"
+        },
+        {
+          "name": "STB_KNOWN_HOSTS",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string",
+          "description": "File known_hosts khusus server ini (default ~/.config/stb-mcp/known_hosts)"
+        },
+        {
+          "name": "STB_MULTIPLEX",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string",
+          "description": "Pakai ulang koneksi SSH (ControlMaster). Set 0 untuk mematikan",
+          "default": "1"
+        },
+        {
+          "name": "STB_EXEC_ALLOW",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string",
+          "description": "Path file allowlist regex (satu per baris) untuk stb_execute di mode admin"
+        },
+        {
+          "name": "STB_AUDIT_LOG",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string",
+          "description": "Path audit log JSONL, atau 'off'",
+          "default": "~/.local/state/stb-mcp/audit.jsonl"
         }
       ]
     }

@@ -1,0 +1,22 @@
+name: Release
+on:
+  push: {tags: ["v*"]}
+permissions: {contents: read}
+jobs:
+  pypi:
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions: {id-token: write, contents: write}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Versi tag harus sama dengan paket dan server.json
+        run: |
+          V="${GITHUB_REF_NAME#v}"
+          grep -q "__version__ = \"$V\"" stb_mcp_server/__init__.py
+          python -c "import json,sys; d=json.load(open('server.json')); assert d['version']==d['packages'][0]['version']=='$V', d['version']"
+      - run: pip install -e ".[dev]" build && pytest -q && python -m build
+      - uses: pypa/gh-action-pypi-publish@release/v1   # Trusted Publishing (OIDC): daftarkan dulu di PyPI
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --generate-notes
+        env: {GH_TOKEN: "${{ github.token }}"}

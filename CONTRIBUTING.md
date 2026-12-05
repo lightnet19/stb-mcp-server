@@ -20,54 +20,49 @@ Terima kasih tertarik berkontribusi! 🎉
 ### 3. Pull Request
 
 ```bash
-# Fork repo
-# Clone hasil fork
-git clone https://github.com/<username>/stb-mcp-server
-cd stb-mcp-server
-
-# Setup development
-python3 -m venv venv
-source venv/bin/activate
-pip install -e .
-
-# Buat branch
+git clone https://github.com/<username>/stb-mcp-server && cd stb-mcp-server
+python3 -m venv venv && source venv/bin/activate
+pip install -e ".[dev]"
 git checkout -b feat/fitur-keren
 
-# Coding...
-# Pastikan tool berfungsi:
-echo '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}' | \
-  timeout 5 venv/bin/python3 -m stb_mcp_server 2>/dev/null
+# sebelum commit
+ruff check . && pytest -q
+```
 
-# Commit & Push
-git add .
-git commit -m "feat: deskripsi fitur"
-git push origin feat/fitur-keren
+Tes memakai `LocalRunner` (perintah dijalankan lewat `sh` lokal) dan, bila `sshd` tersedia, OpenSSH sungguhan —
+tidak perlu STB asli. Uji manual protokol (urutan `initialize` wajib):
 
-# Buka Pull Request ke https://github.com/lightnet19/stb-mcp-server
+```bash
+python3 - <<'PY' | STB_HOST=stb.example STB_KEY=~/.ssh/x python3 -m stb_mcp_server 2>/dev/null
+import json
+print(json.dumps({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}))
+print(json.dumps({"jsonrpc":"2.0","method":"notifications/initialized"}))
+print(json.dumps({"jsonrpc":"2.0","id":2,"method":"tools/list"}))
+PY
 ```
 
 ## Panduan
 
-### Tool Baru
-Tambahkan fungsi di `stb_mcp_server/server.py` dengan decorator `@mcp.tool()`:
+### Tool baru
+Buat fungsi di modul `stb_mcp_server/tools/` dengan dekorator `@tool(nama, level_min, **anotasi)`:
 
 ```python
-@mcp.tool()
-async def stb_nama_tool(param: str) -> str:
-    """Deskripsi tool (wajib — ini yang muncul di Hermes)."""
-    return _ssh("perintah di STB")
+@tool("stb_contoh", "readonly", readOnlyHint=True, openWorldHint=False)
+async def stb_contoh(container: str) -> str:
+    """Deskripsi tool (wajib — dibaca LLM)."""
+    c = container_name(container)  # validasi input
+    return await ctx.run(f"docker inspect {q(c)}")  # q = shlex.quote
 ```
 
-### SSH Pattern
-Gunakan fungsi `_ssh()` untuk eksekusi remote — sudah handle:
-- Timeout
-- Error handling
-- SSH key & proxy
+Aturan keamanan (wajib lulus review):
+- **Jangan** menyisipkan argumen mentah ke string perintah: validasi (`policy.py`) dan `shlex.quote`.
+- Data/rahasia/konten file dikirim lewat `stdin=`, bukan argv.
+- Pilih `level_min` serendah mungkin yang masih benar; aksi mengubah state minimal `operator`.
+- Kegagalan = `ToolError` (otomatis lewat `ctx.run`), bukan string `"ERROR…"`.
+- Tambahkan tes: kontrak perintah dan, untuk input bebas, kasus injeksi.
 
-### Coding Style
-- Python 3.10+
-- Type hints
-- Docstring wajib untuk setiap tool
+### Gaya kode
+Python ≥ 3.11, type hints, docstring tool wajib, `ruff check` bersih.
 
 ## Lisensi
 Dengan berkontribusi, Anda setuju kontribusi Anda berada di bawah lisensi MIT.

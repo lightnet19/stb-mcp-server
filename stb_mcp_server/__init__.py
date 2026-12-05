@@ -1,4 +1,3 @@
-"""MCP Server untuk manajemen server STB."""
-from .server import main, __version__
+"""MCP Server untuk manajemen server STB (Armbian/Amlogic) via SSH."""
 
-__version__ = "0.1.1"
+__version__ = "0.3.0"

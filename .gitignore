@@ -1,8 +1,18 @@
 venv/
+.venv/
 __pycache__/
 *.pyc
 .DS_Store
 *.egg-info/
 dist/
 build/
+.pytest_cache/
+.ruff_cache/
+# Kredensial & konfigurasi instance — JANGAN pernah di-commit
 .env*
+*.env
+.stb*.env
+run-*.sh
+audit.jsonl*
+known_hosts
+.coverage
