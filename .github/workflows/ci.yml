@@ -13,7 +13,7 @@ jobs:
         fastmcp: ["latest", "lowest"]   # lowest = batas bawah di pyproject (4.2.0 teruji)
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with: {python-version: "${{ matrix.python }}"}
       - run: sudo apt-get update && sudo apt-get install -y openssh-server
       - run: pip install -e ".[dev]"
@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with: {python-version: "3.12"}
       - run: pip install -e ".[dev]" build twine
       - run: check-jsonschema --schemafile https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json server.json

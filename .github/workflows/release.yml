@@ -9,7 +9,7 @@ jobs:
     permissions: {id-token: write, contents: write}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with: {python-version: "3.12"}
       - name: Versi tag harus sama dengan paket dan server.json
         run: |
