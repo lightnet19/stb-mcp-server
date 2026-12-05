@@ -9,7 +9,7 @@ description = "MCP Server untuk mengelola server STB (Armbian/Amlogic) via SSH: 
 readme = "README.md"
 license = {text = "MIT"}
 authors = [{name = "Fuad Al Fajri", email = "achmadalfajri@gmail.com"}]
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 # Batas bawah = versi yang benar-benar diuji di CI (fastmcp 4.x).
 dependencies = ["fastmcp>=4.2,<5"]
 keywords = ["mcp", "stb", "casaos", "adguard", "ssh", "armbian"]
@@ -39,7 +39,7 @@ addopts = "--cov=stb_mcp_server --cov-fail-under=85"
 
 [tool.ruff]
 line-length = 120
-target-version = "py310"
+target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "S"]

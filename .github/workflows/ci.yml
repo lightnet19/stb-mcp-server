@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.10", "3.11", "3.12", "3.13"]
+        python: ["3.11", "3.12", "3.13"]
         fastmcp: ["latest", "lowest"]   # lowest = batas bawah di pyproject (4.2.0 teruji)
     steps:
       - uses: actions/checkout@v4

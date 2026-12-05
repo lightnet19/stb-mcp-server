@@ -62,7 +62,7 @@ Aturan keamanan (wajib lulus review):
 - Tambahkan tes: kontrak perintah dan, untuk input bebas, kasus injeksi.
 
 ### Gaya kode
-Python ≥ 3.10, type hints, docstring tool wajib, `ruff check` bersih.
+Python ≥ 3.11, type hints, docstring tool wajib, `ruff check` bersih.
 
 ## Lisensi
 Dengan berkontribusi, Anda setuju kontribusi Anda berada di bawah lisensi MIT.

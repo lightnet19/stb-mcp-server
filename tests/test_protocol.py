@@ -6,6 +6,10 @@ from conftest import PY
 
 
 def _talk(env_extra, messages, timeout=20):
+    """Kirim pesan seperti klien nyata: stdin tetap terbuka sampai semua balasan (berdasar id) diterima."""
+    import select
+    import time
+
     env = {**os.environ, **env_extra}
     p = subprocess.Popen(
         [PY, "-m", "stb_mcp_server"],
@@ -15,8 +19,28 @@ def _talk(env_extra, messages, timeout=20):
         env=env,
         text=True,
     )
-    out, err = p.communicate("\n".join(json.dumps(m) for m in messages) + "\n", timeout=timeout)
-    return [json.loads(ln) for ln in out.splitlines() if ln.strip()], err, p.returncode
+    want = {m["id"] for m in messages if "id" in m}
+    got = []
+    try:
+        for m in messages:
+            p.stdin.write(json.dumps(m) + "\n")
+            p.stdin.flush()
+        deadline = time.monotonic() + timeout
+        while want - {g["id"] for g in got} and time.monotonic() < deadline:
+            r, _, _ = select.select([p.stdout], [], [], 0.5)
+            if r:
+                line = p.stdout.readline()
+                if not line:
+                    break
+                got.append(json.loads(line))
+    finally:
+        p.terminate()
+        try:
+            _, err = p.communicate(timeout=10)
+        except subprocess.TimeoutExpired:
+            p.kill()
+            _, err = p.communicate()
+    return got, err, p.returncode
 
 
 INIT = {

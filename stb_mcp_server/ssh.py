@@ -85,7 +85,7 @@ class SSHRunner:
         )
         try:
             out, err = await asyncio.wait_for(proc.communicate(stdin), timeout + 10)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             proc.kill()
             await proc.wait()
             raise SSHError(f"timeout setelah {timeout}s (tidak ada respons dari STB)") from None

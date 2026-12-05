@@ -35,7 +35,7 @@ Tool di luar mode aktif **tidak didaftarkan** — LLM tidak melihatnya sama seka
 
 ## Instalasi
 
-Prasyarat: Python ≥ 3.10, OpenSSH client, kunci SSH ke STB, dan `cloudflared` di PATH bila memakai Cloudflare Tunnel.
+Prasyarat: Python ≥ 3.11, OpenSSH client, kunci SSH ke STB, dan `cloudflared` di PATH bila memakai Cloudflare Tunnel.
 
 ```bash
 pip install stb-mcp-server            # atau: uvx stb-mcp-server
